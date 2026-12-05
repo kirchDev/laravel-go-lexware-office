@@ -9,6 +9,7 @@
     "**/node_modules/**",
     "CHANGELOG.md",
     "pnpm-lock.yaml",
+    "testdata/fixtures/**",
     "README.md",
     "AGENTS.md"
   ]

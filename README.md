@@ -1,126 +1,109 @@
 <div align="center">
 
-# 🏗️ scaffold
+# 📦 laravel-go-lexware-office
 
-**The kirchDev baseline — everything a new repo should ship with on day one, nothing more**
+**Lexware Office (formerly lexoffice) API client for Laravel for Go: typed resources, rate limiting, retries, and verified webhooks.**
+
+[![Go Reference](https://pkg.go.dev/badge/github.com/kirchDev/laravel-go-lexware-office.svg)](https://pkg.go.dev/github.com/kirchDev/laravel-go-lexware-office)
+[![Release](https://img.shields.io/github/v/release/kirchDev/laravel-go-lexware-office?style=flat-square&color=4f46e5)](https://github.com/kirchDev/laravel-go-lexware-office/releases)
+[![Tests](https://img.shields.io/github/actions/workflow/status/kirchDev/laravel-go-lexware-office/ci.yml?branch=main&style=flat-square&label=tests)](https://github.com/kirchDev/laravel-go-lexware-office/actions/workflows/ci.yml)
+[![Go](https://img.shields.io/github/go-mod/go-version/kirchDev/laravel-go-lexware-office?style=flat-square&color=8993be)](go.mod)
+[![License: MIT](https://img.shields.io/github/license/kirchDev/laravel-go-lexware-office?style=flat-square&color=10b981)](LICENSE)
 
 </div>
 
 ---
 
-```bash
-gh repo create my-new-repo --template TitusKirch/scaffold
+```go
+invoice, err := lexwareoffice.From(ctx).Invoices.Get(ctx, invoiceID)
 ```
 
-That's it. Click **Use this template** (or use `gh`), edit a handful of placeholders, and the meta layer — lint, format, commit hooks, CI, CodeQL, Dependabot, release-please — is already wired up.
+Read the exact invoice total from `invoice.TotalPrice.TotalGrossAmount` when present.
 
-## 🚀 Setup
+## 📦 Installation
 
-After clicking **Use this template**:
-
-1. Clone your new repo.
-2. Replace the placeholders listed in [Customising the template](#-customising-the-template).
-3. Reset release-please as described in [Resetting release-please](#-resetting-release-please).
-4. `pnpm install` — Husky activates the hooks via the `prepare` script.
-5. Add your project code and ship the first commit:
-
-   ```bash
-   git commit -m "chore: initial commit from scaffold"
-   ```
-
-## ✨ What's in the box
-
-- **🟢 Node + pnpm pinned** — `.nvmrc` (Node 24), `pnpm-workspace.yaml` (pnpm 12 with sane defaults), `package.json` with `packageManager`.
-- **🧹 Lint & format via oxc** — `.oxlintrc.json`, `.oxfmtrc.json`, single `pnpm check` gate.
-- **🔷 TypeScript, no build step** — meta scripts and tool configs are `.ts`, run straight off Node 24's native type stripping; `tsconfig.json` + `pnpm typecheck`.
-- **🪝 Commit hooks** — Husky + `lint-staged` + `commitlint` enforcing Conventional Commits.
-- **🤖 Dependency PRs** — Dependabot (npm weekly, actions monthly) + `taze.config.ts` for interactive upgrades.
-- **🔁 release-please** — full workflow + config + manifest so the new repo can publish from its first commit.
-- **🛡️ GitHub workflows as calls** — six stubs pointing at central bodies in [`kirchDev/workflows`](https://github.com/kirchDev/workflows): CI, CodeQL, release-please, the promotion PR and the two queue workflows. 164 lines of trigger instead of a copied pipeline, and a central fix arrives by Dependabot bump.
-- **📋 Issue / PR templates** — bug report and feature request (`.yml` forms), questions routed to Discord, plus a PR checklist.
-- **📄 Standard meta** — `LICENSE`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SECURITY.md`.
-- **🤖 Agent-ready** — `AGENTS.md`, `.tituskirch-skills.json`, baseline `.claude/settings.json` permissions, `pnpm skills:update` wiring.
-
-The actual project code can be anything — PHP, Go, Rust, Vue, plain shell. `scaffold` only owns the meta layer that sits on top.
-
-## 🤖 AI & skills
-
-Every repo from this template is agent-ready on day one:
-
-- **`AGENTS.md`** — one set of guidance for Claude Code and vendor-neutral agent tools (Codex, OpenCode, Cursor, Copilot). Claude Code reads it only while no `CLAUDE.md` sits beside or above it.
-- **`.claude/settings.json`** — baseline permissions: read-only git, `git push` and the `pnpm` check scripts are allowed; destructive git (force-push, `reset --hard`, `clean -f`, …) is denied.
-- **`.tituskirch-skills.json`** — configures the [TitusKirch skills](https://github.com/TitusKirch/skills) (commit, PR, issue, release, docs) per repo.
-
-Install the skill bundle, then keep project-scoped skills fresh:
+Requires Go 1.27 or later and Laravel for Go.
 
 ```bash
-pnpm dlx skills add TitusKirch/skills   # add the bundle — npx / yarn dlx / bunx work too
-pnpm skills:update                       # refresh project-scoped skills
+go get github.com/kirchDev/laravel-go-lexware-office
 ```
 
-## 🧰 Customising the template
+Add the package in `bootstrap/app.go`.
 
-Every file below references `TitusKirch/scaffold`, the maintainer's name, or the maintainer's email. Search-and-replace these to your repo's identity before the first push.
+```go
+import (
+	"github.com/kirchDev/laravel-go-lexware-office"
+	laravel "go.laravel.com"
+)
 
-| File                                  | Replace                                                                          |
-| :------------------------------------ | :------------------------------------------------------------------------------- |
-| `package.json`                        | `name`, `description`, `homepage`, `bugs.url`, `repository.url`, `author`        |
-| `README.md`                           | Project title, tagline, hook snippet, every `TitusKirch/scaffold` link           |
-| `LICENSE`                             | Copyright year + holder                                                          |
-| `CODE_OF_CONDUCT.md`                  | Enforcement contact email                                                        |
-| `CONTRIBUTING.md`                     | Every `TitusKirch/scaffold` link, the development setup section                  |
-| `SECURITY.md`                         | Advisory URL, contact email, scope wording                                       |
-| `.github/ISSUE_TEMPLATE/*.yml`        | Generic as shipped. `config.yml` links questions/ideas/possible-bugs to the Discord forum — private repos without a forum drop that block; optionally add stack-specific version fields to `bug_report.yml` |
-| `.github/pull_request_template.md`    | Example commit message in the title hint                                         |
-| `release-please-config.json`          | `packages["."]["package-name"]`                                                  |
-| `AGENTS.md`                           | **Rewrite** for the new repo — scaffold-specific. Keep the name: a `CLAUDE.md` beside it stops Claude Code from reading it |
-| `docs/`                               | Explains the template's own defaults — keep while they hold, replace as the repo's own docs grow |
+func Options() laravel.Options {
+	return laravel.Options{
+		Packages: []laravel.Package{lexwareoffice.New()},
+	}
+}
+```
 
-> [!TIP]
-> A quick `grep -rn "TitusKirch/scaffold" .` catches every reference in one sweep.
+Set `LEXWARE_OFFICE_API_KEY` to the API key for your organization. [Create a Lexware API key](https://app.lexware.de/addons/public-api)
 
-> [!IMPORTANT]
-> **Private repo?** Three defaults are public-only. Delete `.github/workflows/codeql.yml` (CodeQL needs GitHub Advanced Security — free only on public repos), swap the MIT `LICENSE` + README footer for a proprietary notice with `package.json` `"license": "UNLICENSED"`, and drop the Discord `contact_links` block from `.github/ISSUE_TEMPLATE/config.yml`. Note too that the workflow bodies live in a **public** repository — a private repo can still call them, but the reverse is not true.
+## 🚀 Quick start
 
-## 🔁 Resetting release-please
+Create a customer, then retrieve the contact by the ID in the action result. Here `ctx` is the context from your Laravel handler, command, or job.
 
-`scaffold`'s manifest carries the template's own version, so a new repo resets it before its first release — release-please then proposes a first release PR after your first conventional commit on `main`:
+```go
+contacts := lexwareoffice.From(ctx).Contacts
+result, err := contacts.Create(ctx, lexwareoffice.Contact{
+	Roles:   lexwareoffice.ContactRoles{Customer: &lexwareoffice.ContactRole{}},
+	Version: new(0),
+	Person:  &lexwareoffice.Person{LastName: "Musterfrau", FirstName: new("Inge")},
+})
+if err != nil {
+	return err
+}
 
-<details>
-<summary>The six reset steps</summary>
+customer, err := contacts.Get(ctx, result.ID)
+if err != nil {
+	return err
+}
 
-1. **Manifest** — set `.release-please-manifest.json` to `{ ".": "0.0.0" }` and `package.json` `version` to `0.0.0` (`release-type: node` bumps both).
-2. **Changelog** — delete the inherited `CHANGELOG.md`.
-3. **Config** — update `release-please-config.json` → `packages["."]["package-name"]` to your repo name.
-4. **Workflow permissions** — in **Settings → Actions → General → Workflow permissions**, enable **Read and write permissions** so release-please can open its PR.
-5. **Tags & releases (optional)** — if you copied the repo with history, drop old tags:
+matches, err := contacts.List(ctx, lexwareoffice.ContactListOptions{
+	Name: new(customer.Person.LastName), Customer: new(true),
+})
+if err != nil {
+	return err
+}
+for contact, err := range matches {
+	if err != nil {
+		return err
+	}
+	if contact.ID != nil {
+		fmt.Println(*contact.ID)
+	}
+}
+```
 
-   ```bash
-   git tag -l | xargs -r git tag -d
-   ```
+## ✨ Features
 
-   …and clear any stale entries on the GitHub **Releases** tab.
+- **🧾 Sales documents** — Create draft or finalized invoices, quotations and credit notes. Download their PDF or supported e-invoice representation.
+- **📎 Files** — Upload voucher bytes as multipart data. Read the file ID and voucher ID from the accepted upload.
+- **🔢 Exact decimals** — Use `lexwareoffice.Decimal("19.9900")` for amounts, tax rates and quantities. The client preserves their precision when reading and writes unquoted JSON numbers.
+- **⏱️ Shared rate limiting** — Workers sharing a cache count requests per API key and wall-clock second. Adjacent windows can admit up to twice the configured rate across their boundary. The client retries upstream throttling and temporary read failures within its retry budget.
+- **📡 Webhooks** — Register subscriptions and listen for signed events such as `InvoiceStatusChanged`. [Webhook setup](docs/1.guides/1.receive-webhooks.md)
 
-6. **First commit** — push a Conventional Commit on `main` (`feat: …`, `fix: …`). release-please opens the initial release PR; merge it and your first tagged release ships.
+## ⚙️ Configuration
 
-</details>
+The default gateway is `https://api.lexware.io`. Set `LEXWARE_OFFICE_CACHE_STORE` to a shared cache with atomic add-if-absent and increment. Workers using the same API key must share the cache, rate, and clock. For application overrides, pass a function to `lexwareoffice.New` that updates `*lexwareoffice.Config`. [Configuration settings](lexwareoffice.go)
 
-## 💡 Why "scaffold" and not "template-\*"
+Pacing checks the remaining timeout before each cache operation and preserves the counter's two-second expiry. When the counter expires or the wall-clock second changes between operations, pacing retries the current window within the original timeout.
 
-Single word, brandable, language-neutral. Future stack-specific templates can sit next to it as `scaffold-laravel`, `scaffold-nuxt`, etc.
+Laravel for Go treats the environment literals `null`, `(null)`, `empty`, and `(empty)` as unset, so the package applies the setting’s default.
 
 ## 🤝 Contributing
 
-PRs welcome. Conventional Commits required (enforced via commitlint). Husky runs the project's linters/formatters on `git commit`.
-
-> [!TIP]
-> Run `pnpm check:fix` before pushing — CI will catch what husky missed.
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow.
+Target `dev` and run the full gate locally. HTTP tests use the framework fake with shared fixtures and the official signed webhook example. [Development setup](CONTRIBUTING.md)
 
 ## 🛣️ Versioning
 
-[Semantic Versioning](https://semver.org/) via [release-please](https://github.com/googleapis/release-please) — see [CHANGELOG.md](CHANGELOG.md).
+Releases follow [Semantic Versioning](https://semver.org/) through [release-please](https://github.com/googleapis/release-please). Changes are recorded in the [changelog](CHANGELOG.md).
 
 ## 📄 License
 

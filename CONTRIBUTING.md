@@ -1,17 +1,23 @@
-# Contributing to scaffold
+# Contributing to laravel-go-lexware-office
 
 This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md). By participating, you agree to uphold it.
 
 ## Reporting issues
 
 - **Questions, ideas, possible bugs**: the [Discord forum](https://discord.kirch.dev/).
-- **Confirmed bugs**: a [Bug report](https://github.com/TitusKirch/scaffold/issues/new?template=bug_report.yml), with a minimal reproduction.
-- **Features**: a [Feature request](https://github.com/TitusKirch/scaffold/issues/new?template=feature_request.yml).
+- **Confirmed bugs**: a [Bug report](https://github.com/kirchDev/laravel-go-lexware-office/issues/new?template=bug_report.yml), with a minimal reproduction.
+- **Features**: a [Feature request](https://github.com/kirchDev/laravel-go-lexware-office/issues/new?template=feature_request.yml).
 - **Security vulnerabilities**: **never** a public issue — follow [SECURITY.md](SECURITY.md).
 
 ## Development setup
 
-Requires Node **24+** and pnpm **12**. After cloning, `pnpm install` wires the husky hooks. `pnpm check` is the gate CI runs — keep it green before you push; `pnpm check:fix` fixes lint and format.
+Requires Go **1.27+**, golangci-lint **2.15**, Node **24+**, and pnpm **12**. After cloning, run `pnpm install` to set up the Husky hooks.
+
+```bash
+pnpm check && test -z "$(gofmt -s -l .)" && go vet ./... && golangci-lint run && go test ./...
+```
+
+Run `pnpm check:fix` and `gofmt -s -w .` to fix formatting. The Go tests use HTTP fixtures and an application test client.
 
 ## Branching & PRs
 

@@ -1,0 +1,133 @@
+package lexwareoffice
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	json "encoding/json/v2"
+	"fmt"
+	"iter"
+	"maps"
+	"net/http"
+	"net/url"
+	"strconv"
+)
+
+// ContactListOptions contains optional filters and a page size from 1 to 250.
+type ContactListOptions struct {
+	Name     *string
+	Email    *string
+	Number   *int
+	Customer *bool
+	Vendor   *bool
+	Size     *int
+}
+
+// ArticleListOptions contains optional filters and a page size from 1 to 250.
+type ArticleListOptions struct {
+	ArticleNumber *string
+	GTIN          *string
+	Type          *ArticleType
+	Size          *int
+}
+
+// List returns a lazy sequence. Iterating again restarts at page zero.
+// A request or decoding failure appears as the final item with a non-nil error.
+func (r Contacts) List(ctx context.Context, options ...ContactListOptions) (iter.Seq2[Contact, error], error) {
+	filter, err := oneOption(options)
+	if err != nil {
+		return nil, err
+	}
+	query := make(url.Values)
+	setFilter(query, "name", filter.Name)
+	setFilter(query, "email", filter.Email)
+	if filter.Number != nil {
+		query.Set("number", strconv.Itoa(*filter.Number))
+	}
+	if filter.Customer != nil {
+		query.Set("customer", strconv.FormatBool(*filter.Customer))
+	}
+	if filter.Vendor != nil {
+		query.Set("vendor", strconv.FormatBool(*filter.Vendor))
+	}
+	return pages[Contact](ctx, r.transport, "contacts", query, filter.Size)
+}
+
+// List returns a lazy sequence. Iterating again restarts at page zero.
+// A request or decoding failure appears as the final item with a non-nil error.
+func (r Articles) List(ctx context.Context, options ...ArticleListOptions) (iter.Seq2[Article, error], error) {
+	filter, err := oneOption(options)
+	if err != nil {
+		return nil, err
+	}
+	query := make(url.Values)
+	setFilter(query, "articleNumber", filter.ArticleNumber)
+	setFilter(query, "gtin", filter.GTIN)
+	if filter.Type != nil {
+		if err := checkEnum(*filter.Type); err != nil {
+			return nil, err
+		}
+		setFilter(query, "type", filter.Type)
+	}
+	return pages[Article](ctx, r.transport, "articles", query, filter.Size)
+}
+
+func setFilter[T ~string](query url.Values, key string, value *T) {
+	if value != nil {
+		query.Set(key, string(*value))
+	}
+}
+
+func pages[T any](ctx context.Context, t *transport, group string, query url.Values, size *int) (iter.Seq2[T, error], error) {
+	pageSize := 25
+	if size != nil {
+		pageSize = *size
+	}
+	if pageSize < 1 || pageSize > 250 {
+		return nil, fmt.Errorf("page size must be between 1 and 250")
+	}
+	query.Set("size", strconv.Itoa(pageSize))
+	return func(yield func(T, error) bool) {
+		var zero T
+		params := maps.Clone(query)
+		req := request{method: http.MethodGet, path: group, query: params, accept: "application/json"}
+		for page := 0; ; page++ {
+			params.Set("page", strconv.Itoa(page))
+			res, err := t.send(ctx, req)
+			if err != nil {
+				yield(zero, err)
+				return
+			}
+			var data struct {
+				Number  *int             `json:"number"`
+				Last    *bool            `json:"last"`
+				Content []jsontext.Value `json:"content"`
+			}
+			err = json.Unmarshal(res.Body, &data)
+			if err != nil || data.Number == nil || *data.Number != page || data.Last == nil || data.Content == nil {
+				yield(zero, exception("Invalid page number, last flag or content.", res.Status, err))
+				return
+			}
+			if len(data.Content) == 0 && !*data.Last {
+				yield(zero, exception("Nonterminal Lexware Office page has no items.", res.Status, nil))
+				return
+			}
+			for _, raw := range data.Content {
+				if err := ctx.Err(); err != nil {
+					yield(zero, err)
+					return
+				}
+				item, err := FromJSON[T](raw)
+				if err != nil {
+					yield(zero, exception("Invalid item in Lexware Office page.", res.Status, err))
+					return
+				}
+				if !yield(item, nil) {
+					return
+				}
+			}
+			if *data.Last {
+				return
+			}
+		}
+	}, nil
+}
