@@ -5,7 +5,7 @@ Lexware Office API client for Laravel for Go. Module `github.com/kirchDev/larave
 ## Commands
 
 - Run `pnpm install` once. The gate is `pnpm check && test -z "$(gofmt -s -l .)" && go vet ./... && golangci-lint run && go test ./...`. Run `pnpm check:fix` and `gofmt -s -w .` to format.
-- Target `dev` in PRs. Use Conventional Commits and keep the Husky hooks enabled. release-please tags releases from `main`.
+- Target `dev` in PRs. Use Conventional Commits and keep the Husky hooks enabled. bumpthis tags releases from `main`.
 
 ## Architecture
 
