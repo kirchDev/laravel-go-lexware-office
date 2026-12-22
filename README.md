@@ -103,7 +103,7 @@ Target `dev` and run the full gate locally. HTTP tests use the framework fake wi
 
 ## 🛣️ Versioning
 
-Releases follow [Semantic Versioning](https://semver.org/) through [release-please](https://github.com/googleapis/release-please). Changes are recorded in the [changelog](CHANGELOG.md).
+Releases follow [Semantic Versioning](https://semver.org/) through [bumpthis](https://github.com/kirchDev/bumpthis). Changes are recorded in the [changelog](CHANGELOG.md).
 
 ## 📄 License
 
