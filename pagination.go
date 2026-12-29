@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 )
 
 // ContactListOptions contains optional filters and a page size from 1 to 250.
@@ -38,8 +39,8 @@ func (r Contacts) List(ctx context.Context, options ...ContactListOptions) (iter
 		return nil, err
 	}
 	query := make(url.Values)
-	setFilter(query, "name", filter.Name)
-	setFilter(query, "email", filter.Email)
+	setSearchText(query, "name", filter.Name)
+	setSearchText(query, "email", filter.Email)
 	if filter.Number != nil {
 		query.Set("number", strconv.Itoa(*filter.Number))
 	}
@@ -69,6 +70,16 @@ func (r Articles) List(ctx context.Context, options ...ArticleListOptions) (iter
 		setFilter(query, "type", filter.Type)
 	}
 	return pages[Article](ctx, r.transport, "articles", query, filter.Size)
+}
+
+// searchEncoder leaves existing entities as they are.
+var searchEncoder = strings.NewReplacer("&amp;", "&amp;", "&lt;", "&lt;", "&gt;", "&gt;", "&", "&amp;", "<", "&lt;", ">", "&gt;")
+
+// setSearchText encodes a filter that Lexware matches against HTML-encoded text.
+func setSearchText(query url.Values, key string, value *string) {
+	if value != nil {
+		query.Set(key, searchEncoder.Replace(*value))
+	}
 }
 
 func setFilter[T ~string](query url.Values, key string, value *T) {
