@@ -92,7 +92,7 @@ func pacingContextErr(ctx context.Context) error {
 }
 
 // resolveCache converts the framework's named-cache lookup errors into Go
-// errors. The pinned framework exposes lookup failures as Laravel strings.
+// errors. The framework panics with a string that starts with "laravel: ".
 func resolveCache(ctx context.Context, name string) (store *cache.Cache, err error) {
 	defer func() {
 		if failure := recover(); failure != nil {
@@ -103,5 +103,5 @@ func resolveCache(ctx context.Context, name string) (store *cache.Cache, err err
 			panic(failure)
 		}
 	}()
-	return cache.Named(ctx, name), nil
+	return cache.Use(name).Resolve(ctx), nil
 }
