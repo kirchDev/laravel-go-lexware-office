@@ -234,7 +234,7 @@ func TestContactAndArticleUpdates(t *testing.T) {
 	fake.AssertSentCount(2)
 }
 
-func TestRenderAndDownloadSalesVouchers(t *testing.T) {
+func TestFinalizeAndDownloadSalesVouchers(t *testing.T) {
 	app := boot(t)
 	ctx := app.Context()
 	c := lexwareoffice.From(ctx)
@@ -247,26 +247,24 @@ func TestRenderAndDownloadSalesVouchers(t *testing.T) {
 	cases := []struct {
 		group    string
 		create   func() (lexwareoffice.ActionResult, error)
-		render   func(context.Context, string) (lexwareoffice.Document, error)
 		download func(context.Context, string, ...lexwareoffice.MediaType) (lexwareoffice.DownloadedFile, error)
 	}{
 		{"invoices", func() (lexwareoffice.ActionResult, error) {
 			return c.Invoices.Create(ctx, load[lexwareoffice.Invoice](t, "invoices-create-request"), options)
-		}, c.Invoices.RenderDocument, c.Invoices.Download},
+		}, c.Invoices.Download},
 		{"quotations", func() (lexwareoffice.ActionResult, error) {
 			return c.Quotations.Create(ctx, load[lexwareoffice.Quotation](t, "quotations-create-request"), true)
-		}, c.Quotations.RenderDocument, c.Quotations.Download},
+		}, c.Quotations.Download},
 		{"credit-notes", func() (lexwareoffice.ActionResult, error) {
 			return c.CreditNotes.Create(ctx, load[lexwareoffice.CreditNote](t, "credit-notes-create-request"), options)
-		}, c.CreditNotes.RenderDocument, c.CreditNotes.Download},
+		}, c.CreditNotes.Download},
 	}
 	for i, tc := range cases {
 		fake.Respond(testGateway+tc.group+"?*", reply(t, tc.group+"-create-response", http.StatusCreated)).
-			Respond(testGateway+tc.group+"/"+exampleID+"/document", reply(t, tc.group+"-document", http.StatusOK)).
 			Respond(testGateway+tc.group+"/"+exampleID+"/file", fileReply)
 		result, err := tc.create()
 		must(t, result, err)
-		req := sent(t, fake, i*3, http.MethodPost, tc.group, "application/json")
+		req := sent(t, fake, i*2, http.MethodPost, tc.group, "application/json")
 		u, err := url.Parse(req.URL)
 		query := must(t, u, err).Query()
 		want := url.Values{"finalize": {"true"}}
@@ -276,18 +274,13 @@ func TestRenderAndDownloadSalesVouchers(t *testing.T) {
 		if !reflect.DeepEqual(query, want) {
 			t.Errorf("%s query = %v, want %v", tc.group, query, want)
 		}
-		doc, err := tc.render(ctx, exampleID)
-		if want := load[lexwareoffice.Document](t, tc.group+"-document"); must(t, doc, err) != want {
-			t.Errorf("document = %+v, want %+v", doc, want)
-		}
-		sent(t, fake, i*3+1, http.MethodGet, tc.group+"/"+exampleID+"/document", "application/json")
 		file, err := tc.download(ctx, exampleID, lexwareoffice.MediaTypePDF)
 		if got := must(t, file, err); !bytes.Equal(got.Contents, contents) || got.ContentType != "application/pdf" || got.ContentDisposition != disposition {
 			t.Errorf("download = %+v", got)
 		}
-		sent(t, fake, i*3+2, http.MethodGet, tc.group+"/"+exampleID+"/file", "application/pdf")
+		sent(t, fake, i*2+1, http.MethodGet, tc.group+"/"+exampleID+"/file", "application/pdf")
 	}
-	fake.AssertSentCount(9)
+	fake.AssertSentCount(6)
 }
 
 func TestUploadAndDownloadFiles(t *testing.T) {

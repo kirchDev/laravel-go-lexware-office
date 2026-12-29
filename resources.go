@@ -18,6 +18,19 @@ type Contacts struct{ transport *transport }
 type Articles struct{ transport *transport }
 type Files struct{ transport *transport }
 type EventSubscriptions struct{ transport *transport }
+type Vouchers struct{ transport *transport }
+type Payments struct{ transport *transport }
+type Profiles struct{ transport *transport }
+
+// ReferenceList reads a list that Lexware returns whole, without paging.
+type ReferenceList[T any] struct {
+	transport *transport
+	path      string
+}
+
+func (r ReferenceList[T]) List(ctx context.Context) ([]T, error) {
+	return jsonList[T](ctx, r.transport, r.path)
+}
 
 var uuid = regexp.MustCompile(`(?i)^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
@@ -111,6 +124,16 @@ type VoucherOptions struct {
 type Invoices struct{ salesVouchers[Invoice] }
 type Quotations struct{ salesVouchers[Quotation] }
 type CreditNotes struct{ salesVouchers[CreditNote] }
+type OrderConfirmations struct {
+	salesVouchers[OrderConfirmation]
+}
+type DeliveryNotes struct{ salesVouchers[DeliveryNote] }
+type Dunnings struct{ salesVouchers[Dunning] }
+
+// DownPaymentInvoices is read-only.
+type DownPaymentInvoices struct {
+	salesVouchers[DownPaymentInvoice]
+}
 
 type salesVouchers[T any] struct {
 	transport *transport
@@ -122,7 +145,7 @@ func (r salesVouchers[T]) Get(ctx context.Context, id string) (T, error) {
 }
 
 func (r Invoices) Create(ctx context.Context, invoice Invoice, options ...VoucherOptions) (ActionResult, error) {
-	if err := validateLineItems(invoice.LineItems, false); err != nil {
+	if err := validateLineItems(invoice.LineItems, true); err != nil {
 		return ActionResult{}, err
 	}
 	return r.create(ctx, invoice, options)
@@ -137,19 +160,44 @@ func (r Quotations) Create(ctx context.Context, quotation Quotation, finalize ..
 }
 
 func (r CreditNotes) Create(ctx context.Context, creditNote CreditNote, options ...VoucherOptions) (ActionResult, error) {
-	if err := validateLineItems(creditNote.LineItems, true); err != nil {
+	if err := validateLineItems(creditNote.LineItems, false); err != nil {
 		return ActionResult{}, err
 	}
 	return r.create(ctx, creditNote, options)
 }
 
-func validateLineItems(items []LineItem, creditNote bool) error {
+func (r OrderConfirmations) Create(ctx context.Context, confirmation OrderConfirmation, options ...VoucherOptions) (ActionResult, error) {
+	if err := validateLineItems(confirmation.LineItems, true); err != nil {
+		return ActionResult{}, err
+	}
+	return r.create(ctx, confirmation, options)
+}
+
+func (r DeliveryNotes) Create(ctx context.Context, note DeliveryNote, options ...VoucherOptions) (ActionResult, error) {
+	if err := validateLineItems(note.LineItems, false); err != nil {
+		return ActionResult{}, err
+	}
+	return r.create(ctx, note, options)
+}
+
+// Create needs the ID of the invoice that the dunning refers to.
+func (r Dunnings) Create(ctx context.Context, dunning Dunning, precedingSalesVoucherID string) (ActionResult, error) {
+	if precedingSalesVoucherID == "" {
+		return ActionResult{}, fmt.Errorf("a dunning requires the UUID of its preceding invoice")
+	}
+	if err := validateLineItems(dunning.LineItems, true); err != nil {
+		return ActionResult{}, err
+	}
+	return r.create(ctx, dunning, []VoucherOptions{{PrecedingSalesVoucherID: precedingSalesVoucherID}})
+}
+
+func validateLineItems(items []LineItem, discounts bool) error {
 	for i, item := range items {
 		if item.SubItems != nil || item.Optional != nil || item.Alternative != nil {
 			return fmt.Errorf("line item %d: subItems, optional and alternative require a quotation", i)
 		}
-		if creditNote && item.DiscountPercentage != nil {
-			return fmt.Errorf("line item %d: discountPercentage is unsupported on credit notes", i)
+		if !discounts && item.DiscountPercentage != nil {
+			return fmt.Errorf("line item %d: discountPercentage is unsupported on credit notes and delivery notes", i)
 		}
 	}
 	return nil
@@ -171,15 +219,6 @@ func (r salesVouchers[T]) create(ctx context.Context, voucher T, options []Vouch
 		query.Set("precedingSalesVoucherId", option.PrecedingSalesVoucherID)
 	}
 	return jsonResponse[ActionResult](ctx, r.transport, request{method: http.MethodPost, path: r.group, query: query}, voucher)
-}
-
-func (r salesVouchers[T]) RenderDocument(ctx context.Context, id string) (Document, error) {
-	req, err := resourceRequest(http.MethodGet, r.group, id)
-	if err != nil {
-		return Document{}, err
-	}
-	req.path += "/document"
-	return jsonResponse[Document](ctx, r.transport, req, nil)
 }
 
 func (r salesVouchers[T]) Download(ctx context.Context, id string, accept ...MediaType) (DownloadedFile, error) {
@@ -224,8 +263,56 @@ func download(ctx context.Context, t *transport, req request, accepts []MediaTyp
 }
 
 func (r Files) Upload(ctx context.Context, filename string, contents []byte) (UploadResult, error) {
-	if strings.ContainsAny(filename, "\r\n") {
-		return UploadResult{}, fmt.Errorf("filename contains a line break")
+	return upload[UploadResult](ctx, r.transport, "files", filename, contents, "voucher")
+}
+
+func (r Vouchers) Get(ctx context.Context, id string) (Voucher, error) {
+	return getRecord[Voucher](ctx, r.transport, "vouchers", id)
+}
+
+// Create rejects a version, because Lexware documents conflicting initial values.
+func (r Vouchers) Create(ctx context.Context, voucher Voucher) (ActionResult, error) {
+	if voucher.Version != nil {
+		return ActionResult{}, fmt.Errorf("a new voucher has no version")
+	}
+	return jsonResponse[ActionResult](ctx, r.transport, request{method: http.MethodPost, path: "vouchers"}, voucher)
+}
+
+// Update needs the version and the file IDs from the latest read. Lexware
+// permanently deletes files missing from Files. An empty slice removes all.
+func (r Vouchers) Update(ctx context.Context, id string, voucher Voucher) (ActionResult, error) {
+	if err := requireVersion(voucher.Version); err != nil {
+		return ActionResult{}, err
+	}
+	if voucher.Files == nil {
+		return ActionResult{}, fmt.Errorf("supply the file IDs from the latest read, because Lexware permanently deletes files missing from an update")
+	}
+	return updateRecord(ctx, r.transport, "vouchers", id, voucher)
+}
+
+// UploadFile assigns a file to an existing voucher.
+func (r Vouchers) UploadFile(ctx context.Context, id, filename string, contents []byte) (VoucherFile, error) {
+	req, err := resourceRequest(http.MethodPost, "vouchers", id)
+	if err != nil {
+		return VoucherFile{}, err
+	}
+	return upload[VoucherFile](ctx, r.transport, req.path+"/files", filename, contents, "")
+}
+
+// Get reads the payment of a bookkeeping or sales voucher.
+func (r Payments) Get(ctx context.Context, voucherID string) (Payment, error) {
+	return getRecord[Payment](ctx, r.transport, "payments", voucherID)
+}
+
+func (r Profiles) Get(ctx context.Context) (Profile, error) {
+	return jsonResponse[Profile](ctx, r.transport, request{method: http.MethodGet, path: "profile"}, nil)
+}
+
+// upload sends a file part, followed by a type part unless uploadType is empty.
+func upload[T any](ctx context.Context, t *transport, path, filename string, contents []byte, uploadType string) (T, error) {
+	var zero T
+	if strings.ContainsAny(filename, "\r\n\x00") {
+		return zero, fmt.Errorf("filename contains a line break or null byte")
 	}
 	// A caller may supply a path from either platform.
 	filename = strings.TrimRight(filename, `/\`)
@@ -237,19 +324,21 @@ func (r Files) Upload(ctx context.Context, filename string, contents []byte) (Up
 	header.Set("Content-Type", uploadMediaType(filename))
 	file, err := writer.CreatePart(header)
 	if err != nil {
-		return UploadResult{}, err
+		return zero, err
 	}
 	if _, err := file.Write(contents); err != nil {
-		return UploadResult{}, err
+		return zero, err
 	}
-	if err := writer.WriteField("type", "voucher"); err != nil {
-		return UploadResult{}, err
+	if uploadType != "" {
+		if err := writer.WriteField("type", uploadType); err != nil {
+			return zero, err
+		}
 	}
 	if err := writer.Close(); err != nil {
-		return UploadResult{}, err
+		return zero, err
 	}
-	req := request{method: http.MethodPost, path: "files", body: body.Bytes(), contentType: writer.FormDataContentType()}
-	return jsonResponse[UploadResult](ctx, r.transport, req, nil)
+	req := request{method: http.MethodPost, path: path, body: body.Bytes(), contentType: writer.FormDataContentType()}
+	return jsonResponse[T](ctx, t, req, nil)
 }
 
 func uploadMediaType(filename string) string {

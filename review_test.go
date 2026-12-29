@@ -327,10 +327,10 @@ func TestDTOsKeepNumberTokensAndStringsDistinct(t *testing.T) {
 	}
 }
 
-func TestSalesDownloadGuideMarksTwoStepFlowDeprecated(t *testing.T) {
+func TestSalesDownloadGuideCoversTheRemovedTwoStepFlow(t *testing.T) {
 	file, err := os.ReadFile("docs/1.guides/2.download-documents.md")
 	guide := must(t, file, err)
-	for _, phrase := range []string{"Deprecated sales voucher rendering", "/{group}/{id}/file", "/{group}/{id}/document", "File downloads for bookkeeping vouchers remain supported"} {
+	for _, phrase := range []string{"Replaced sales voucher rendering", "/{group}/{id}/file", "/{group}/{id}/document", "File downloads for bookkeeping vouchers remain supported"} {
 		if !bytes.Contains(guide, []byte(phrase)) {
 			t.Errorf("sales download guide is missing %q", phrase)
 		}
