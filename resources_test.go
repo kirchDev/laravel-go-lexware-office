@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"iter"
 	"net/http"
 	"net/url"
 	"os"
@@ -504,7 +505,7 @@ func TestLazyPagesRestartAndKeepFilters(t *testing.T) {
 	fake.AssertSentCount(7)
 	for i, page := range []int{0, 0, 1, 0, 1, 0, 1} {
 		group := "contacts"
-		want := url.Values{"name": {"A & B"}, "email": {"a+b@example.org"}, "number": {"0"}, "customer": {"false"}, "vendor": {"true"}, "size": {"2"}}
+		want := url.Values{"name": {"A &amp; B"}, "email": {"a+b@example.org"}, "number": {"0"}, "customer": {"false"}, "vendor": {"true"}, "size": {"2"}}
 		if i >= 5 {
 			group = "articles"
 			want = url.Values{"articleNumber": {""}, "gtin": {"12345"}, "type": {"PRODUCT"}, "size": {"25"}}
@@ -576,4 +577,43 @@ func TestSubscriptionReplacementRejectsUnusablePortsBeforeHTTP(t *testing.T) {
 		}
 	}
 	fake.AssertNothingSent()
+}
+
+func query(t *testing.T, req *httpclienttest.Request) url.Values {
+	t.Helper()
+	u, err := url.Parse(req.URL)
+	return must(t, u, err).Query()
+}
+
+func collect[T any](t *testing.T, seq iter.Seq2[T, error], err error) []T {
+	t.Helper()
+	var items []T
+	for item, err := range must(t, seq, err) {
+		items = append(items, must(t, item, err))
+	}
+	return items
+}
+
+func TestSearchFiltersEncodeHTMLOnlyWhereLexwareNeedsIt(t *testing.T) {
+	app := boot(t)
+	ctx := app.Context()
+	c := lexwareoffice.From(ctx)
+	fake := httpclienttest.New(app).PreventStrayRequests().
+		Respond("*", httpclienttest.Text(`{"number":0,"last":true,"content":[]}`))
+	for i, tc := range [][2]string{
+		{"johnson & partner", "johnson &amp; partner"}, {"a<b>c", "a&lt;b&gt;c"}, {"johnson &amp; partner", "johnson &amp; partner"},
+		{"&lt;&&gt;", "&lt;&amp;&gt;"}, {`Müller "x"`, `Müller "x"`},
+	} {
+		contacts, err := c.Contacts.List(ctx, lexwareoffice.ContactListOptions{Name: &tc[0], Email: &tc[0]})
+		collect(t, contacts, err)
+		articles, err := c.Articles.List(ctx, lexwareoffice.ArticleListOptions{ArticleNumber: &tc[0]})
+		collect(t, articles, err)
+		got := query(t, sent(t, fake, 2*i, http.MethodGet, "contacts", "application/json"))
+		if got.Get("name") != tc[1] || got.Get("email") != tc[1] {
+			t.Errorf("contact search %q sent %v, want %q", tc[0], got, tc[1])
+		}
+		if got := query(t, sent(t, fake, 2*i+1, http.MethodGet, "articles", "application/json")); got.Get("articleNumber") != tc[0] {
+			t.Errorf("article filter %q sent %v", tc[0], got)
+		}
+	}
 }
