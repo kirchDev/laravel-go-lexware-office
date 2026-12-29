@@ -85,18 +85,24 @@ func (e ShippingType) valid() bool {
 type VoucherStatus string
 
 const (
-	VoucherStatusDraft    VoucherStatus = "draft"
-	VoucherStatusOpen     VoucherStatus = "open"
-	VoucherStatusPaid     VoucherStatus = "paid"
-	VoucherStatusPaidOff  VoucherStatus = "paidoff"
-	VoucherStatusVoided   VoucherStatus = "voided"
-	VoucherStatusAccepted VoucherStatus = "accepted"
-	VoucherStatusRejected VoucherStatus = "rejected"
+	VoucherStatusDraft       VoucherStatus = "draft"
+	VoucherStatusOpen        VoucherStatus = "open"
+	VoucherStatusPaid        VoucherStatus = "paid"
+	VoucherStatusPaidOff     VoucherStatus = "paidoff"
+	VoucherStatusVoided      VoucherStatus = "voided"
+	VoucherStatusAccepted    VoucherStatus = "accepted"
+	VoucherStatusRejected    VoucherStatus = "rejected"
+	VoucherStatusTransferred VoucherStatus = "transferred"
+	VoucherStatusSEPADebit   VoucherStatus = "sepadebit"
+	VoucherStatusOverdue     VoucherStatus = "overdue"
+	VoucherStatusUnchecked   VoucherStatus = "unchecked"
+	VoucherStatusBlank       VoucherStatus = "blank"
 )
 
 func (e VoucherStatus) valid() bool {
 	return slices.Contains([]VoucherStatus{VoucherStatusDraft, VoucherStatusOpen, VoucherStatusPaid,
-		VoucherStatusPaidOff, VoucherStatusVoided, VoucherStatusAccepted, VoucherStatusRejected}, e)
+		VoucherStatusPaidOff, VoucherStatusVoided, VoucherStatusAccepted, VoucherStatusRejected,
+		VoucherStatusTransferred, VoucherStatusSEPADebit, VoucherStatusOverdue, VoucherStatusUnchecked, VoucherStatusBlank}, e)
 }
 
 type ElectronicDocumentProfile string
@@ -123,6 +129,160 @@ const (
 
 func (e MediaType) valid() bool {
 	return slices.Contains([]MediaType{MediaTypeAny, MediaTypePDF, MediaTypeXML, MediaTypeJPEG, MediaTypePNG}, e)
+}
+
+type VoucherType string
+
+const (
+	VoucherTypeSalesInvoice       VoucherType = "salesinvoice"
+	VoucherTypeSalesCreditNote    VoucherType = "salescreditnote"
+	VoucherTypePurchaseInvoice    VoucherType = "purchaseinvoice"
+	VoucherTypePurchaseCreditNote VoucherType = "purchasecreditnote"
+	VoucherTypeInvoice            VoucherType = "invoice"
+	VoucherTypeDownPaymentInvoice VoucherType = "downpaymentinvoice"
+	VoucherTypeCreditNote         VoucherType = "creditnote"
+	VoucherTypeOrderConfirmation  VoucherType = "orderconfirmation"
+	VoucherTypeQuotation          VoucherType = "quotation"
+	VoucherTypeDeliveryNote       VoucherType = "deliverynote"
+)
+
+func (e VoucherType) valid() bool {
+	return slices.Contains([]VoucherType{VoucherTypeSalesInvoice, VoucherTypeSalesCreditNote, VoucherTypePurchaseInvoice,
+		VoucherTypePurchaseCreditNote, VoucherTypeInvoice, VoucherTypeDownPaymentInvoice,
+		VoucherTypeCreditNote, VoucherTypeOrderConfirmation, VoucherTypeQuotation,
+		VoucherTypeDeliveryNote}, e)
+}
+
+type PaymentStatus string
+
+const (
+	PaymentStatusBalanced    PaymentStatus = "balanced"
+	PaymentStatusOpenRevenue PaymentStatus = "openRevenue"
+	PaymentStatusOpenExpense PaymentStatus = "openExpense"
+)
+
+func (e PaymentStatus) valid() bool {
+	return slices.Contains([]PaymentStatus{PaymentStatusBalanced, PaymentStatusOpenRevenue, PaymentStatusOpenExpense}, e)
+}
+
+type PaymentItemType string
+
+const (
+	PaymentItemTypePartPaymentFinancialTransaction PaymentItemType = "partPaymentFinancialTransaction"
+	PaymentItemTypePartPaymentCreditNote           PaymentItemType = "partPaymentCreditNote"
+	PaymentItemTypePartPaymentCashBox              PaymentItemType = "partPaymentCashBox"
+	PaymentItemTypeManualPayment                   PaymentItemType = "manualPayment"
+	PaymentItemTypeCashDiscount                    PaymentItemType = "cashDiscount"
+	PaymentItemTypeDunningCosts                    PaymentItemType = "dunningCosts"
+	PaymentItemTypeCurrencyConversion              PaymentItemType = "currencyConversion"
+	PaymentItemTypeIrrecoverableReceivable         PaymentItemType = "irrecoverableReceivable"
+)
+
+func (e PaymentItemType) valid() bool {
+	return slices.Contains([]PaymentItemType{PaymentItemTypePartPaymentFinancialTransaction, PaymentItemTypePartPaymentCreditNote, PaymentItemTypePartPaymentCashBox,
+		PaymentItemTypeManualPayment, PaymentItemTypeCashDiscount, PaymentItemTypeDunningCosts,
+		PaymentItemTypeCurrencyConversion, PaymentItemTypeIrrecoverableReceivable}, e)
+}
+
+type PostingCategoryType string
+
+const (
+	PostingCategoryTypeIncome PostingCategoryType = "income"
+	PostingCategoryTypeOutgo  PostingCategoryType = "outgo"
+)
+
+func (e PostingCategoryType) valid() bool {
+	return slices.Contains([]PostingCategoryType{PostingCategoryTypeIncome, PostingCategoryTypeOutgo}, e)
+}
+
+type CountryTaxClassification string
+
+const (
+	CountryTaxClassificationGermany           CountryTaxClassification = "de"
+	CountryTaxClassificationIntraCommunity    CountryTaxClassification = "intraCommunity"
+	CountryTaxClassificationThirdPartyCountry CountryTaxClassification = "thirdPartyCountry"
+)
+
+func (e CountryTaxClassification) valid() bool {
+	return slices.Contains([]CountryTaxClassification{CountryTaxClassificationGermany, CountryTaxClassificationIntraCommunity, CountryTaxClassificationThirdPartyCountry}, e)
+}
+
+type DistanceSalesPrinciple string
+
+const (
+	DistanceSalesPrincipleOrigin      DistanceSalesPrinciple = "ORIGIN"
+	DistanceSalesPrincipleDestination DistanceSalesPrinciple = "DESTINATION"
+)
+
+func (e DistanceSalesPrinciple) valid() bool {
+	return slices.Contains([]DistanceSalesPrinciple{DistanceSalesPrincipleOrigin, DistanceSalesPrincipleDestination}, e)
+}
+
+type ExecutionInterval string
+
+const (
+	ExecutionIntervalWeekly     ExecutionInterval = "WEEKLY"
+	ExecutionIntervalBiweekly   ExecutionInterval = "BIWEEKLY"
+	ExecutionIntervalMonthly    ExecutionInterval = "MONTHLY"
+	ExecutionIntervalQuarterly  ExecutionInterval = "QUARTERLY"
+	ExecutionIntervalBiannually ExecutionInterval = "BIANNUALLY"
+	ExecutionIntervalAnnually   ExecutionInterval = "ANNUALLY"
+)
+
+func (e ExecutionInterval) valid() bool {
+	return slices.Contains([]ExecutionInterval{ExecutionIntervalWeekly, ExecutionIntervalBiweekly, ExecutionIntervalMonthly,
+		ExecutionIntervalQuarterly, ExecutionIntervalBiannually, ExecutionIntervalAnnually}, e)
+}
+
+type ExecutionStatus string
+
+const (
+	ExecutionStatusActive ExecutionStatus = "ACTIVE"
+	ExecutionStatusPaused ExecutionStatus = "PAUSED"
+	ExecutionStatusEnded  ExecutionStatus = "ENDED"
+)
+
+func (e ExecutionStatus) valid() bool {
+	return slices.Contains([]ExecutionStatus{ExecutionStatusActive, ExecutionStatusPaused, ExecutionStatusEnded}, e)
+}
+
+type RecurringTemplateSort string
+
+const (
+	RecurringTemplateSortCreatedDate       RecurringTemplateSort = "createdDate"
+	RecurringTemplateSortUpdatedDate       RecurringTemplateSort = "updatedDate"
+	RecurringTemplateSortLastExecutionDate RecurringTemplateSort = "lastExecutionDate"
+	RecurringTemplateSortNextExecutionDate RecurringTemplateSort = "nextExecutionDate"
+)
+
+func (e RecurringTemplateSort) valid() bool {
+	return slices.Contains([]RecurringTemplateSort{RecurringTemplateSortCreatedDate, RecurringTemplateSortUpdatedDate, RecurringTemplateSortLastExecutionDate,
+		RecurringTemplateSortNextExecutionDate}, e)
+}
+
+type VoucherlistSort string
+
+const (
+	VoucherlistSortVoucherDate   VoucherlistSort = "voucherDate"
+	VoucherlistSortVoucherNumber VoucherlistSort = "voucherNumber"
+	VoucherlistSortCreatedDate   VoucherlistSort = "createdDate"
+	VoucherlistSortUpdatedDate   VoucherlistSort = "updatedDate"
+)
+
+func (e VoucherlistSort) valid() bool {
+	return slices.Contains([]VoucherlistSort{VoucherlistSortVoucherDate, VoucherlistSortVoucherNumber, VoucherlistSortCreatedDate,
+		VoucherlistSortUpdatedDate}, e)
+}
+
+type SortDirection string
+
+const (
+	SortDirectionAscending  SortDirection = "ASC"
+	SortDirectionDescending SortDirection = "DESC"
+)
+
+func (e SortDirection) valid() bool {
+	return slices.Contains([]SortDirection{SortDirectionAscending, SortDirectionDescending}, e)
 }
 
 type EventType string

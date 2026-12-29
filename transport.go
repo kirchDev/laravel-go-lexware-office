@@ -3,6 +3,8 @@ package lexwareoffice
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
@@ -117,6 +119,24 @@ func retryAfter(value string, now time.Time) time.Duration {
 	}
 	seconds := max(0, min(maxSeconds, when.Unix()-now.Unix()))
 	return time.Duration(seconds) * time.Second
+}
+
+func jsonList[T any](ctx context.Context, t *transport, path string) ([]T, error) {
+	response, err := t.send(ctx, request{method: http.MethodGet, path: path, accept: "application/json"})
+	if err != nil {
+		return nil, err
+	}
+	var items []jsontext.Value
+	if err := json.Unmarshal(response.Body, &items); err != nil || items == nil {
+		return nil, exception("Expected a JSON array in a successful Lexware Office response.", response.Status, err)
+	}
+	list := make([]T, len(items))
+	for i, item := range items {
+		if list[i], err = FromJSON[T](item); err != nil {
+			return nil, exception("Invalid item in a Lexware Office list.", response.Status, err)
+		}
+	}
+	return list, nil
 }
 
 func jsonResponse[T any](ctx context.Context, t *transport, req request, write any) (T, error) {

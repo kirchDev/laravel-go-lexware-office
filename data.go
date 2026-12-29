@@ -1,5 +1,10 @@
 package lexwareoffice
 
+import (
+	"encoding/json/jsontext"
+	json "encoding/json/v2"
+)
+
 // ActionResult identifies the record returned by a successful write.
 type ActionResult struct {
 	ID          string `json:"id"`
@@ -7,10 +12,6 @@ type ActionResult struct {
 	CreatedDate string `json:"createdDate"`
 	UpdatedDate string `json:"updatedDate"`
 	Version     int    `json:"version"`
-}
-
-type Document struct {
-	DocumentFileID string `json:"documentFileId"`
 }
 
 type UploadResult struct {
@@ -232,7 +233,8 @@ type SubscriptionInput struct {
 	CallbackURL string    `json:"callbackUrl"`
 }
 
-// SalesVoucher holds the fields common to invoices, quotations and credit notes.
+// SalesVoucher holds the fields common to invoices, quotations, credit notes
+// and order confirmations.
 type SalesVoucher struct {
 	VoucherDate               string                     `json:"voucherDate"`
 	Address                   Address                    `json:"address"`
@@ -255,7 +257,6 @@ type SalesVoucher struct {
 	Title                     *string                    `json:"title,omitzero"`
 	Introduction              *string                    `json:"introduction,omitzero"`
 	Remark                    *string                    `json:"remark,omitzero"`
-	Files                     *Document                  `json:"files,omitzero" lexware:"readonly"`
 }
 
 type Invoice struct {
@@ -277,3 +278,274 @@ type Quotation struct {
 }
 
 type CreditNote struct{ SalesVoucher }
+
+// OrderConfirmation confirms an order. Lexware creates it as a draft by default.
+type OrderConfirmation struct {
+	SalesVoucher
+	ShippingConditions ShippingConditions `json:"shippingConditions"`
+	DeliveryTerms      *string            `json:"deliveryTerms,omitzero"`
+	PaymentConditions  *PaymentConditions `json:"paymentConditions,omitzero"`
+}
+
+// DeliveryNote has no prices of its own, so it lists its fields without the
+// totals in SalesVoucher.
+type DeliveryNote struct {
+	VoucherDate               string                     `json:"voucherDate"`
+	Address                   Address                    `json:"address"`
+	LineItems                 []LineItem                 `json:"lineItems" lexware:"required"`
+	TaxConditions             TaxConditions              `json:"taxConditions"`
+	ID                        *string                    `json:"id,omitzero" lexware:"readonly"`
+	OrganizationID            *string                    `json:"organizationId,omitzero" lexware:"readonly"`
+	CreatedDate               *string                    `json:"createdDate,omitzero" lexware:"readonly"`
+	UpdatedDate               *string                    `json:"updatedDate,omitzero" lexware:"readonly"`
+	Version                   *int                       `json:"version,omitzero" lexware:"readonly"`
+	Language                  *string                    `json:"language,omitzero"`
+	Archived                  *bool                      `json:"archived,omitzero" lexware:"readonly"`
+	VoucherStatus             *VoucherStatus             `json:"voucherStatus,omitzero" lexware:"readonly"`
+	VoucherNumber             *string                    `json:"voucherNumber,omitzero" lexware:"readonly"`
+	ElectronicDocumentProfile *ElectronicDocumentProfile `json:"electronicDocumentProfile,omitzero" lexware:"readonly"`
+	RelatedVouchers           []RelatedVoucher           `json:"relatedVouchers,omitzero" lexware:"readonly"`
+	PrintLayoutID             *string                    `json:"printLayoutId,omitzero"`
+	Title                     *string                    `json:"title,omitzero"`
+	Introduction              *string                    `json:"introduction,omitzero"`
+	Remark                    *string                    `json:"remark,omitzero"`
+	DeliveryTerms             *string                    `json:"deliveryTerms,omitzero"`
+	ShippingConditions        *ShippingConditions        `json:"shippingConditions,omitzero"`
+}
+
+// Dunning reminds a customer of an unpaid invoice. Lexware gives it no voucher
+// number and keeps it a draft.
+type Dunning struct {
+	VoucherDate               string                     `json:"voucherDate"`
+	Address                   Address                    `json:"address"`
+	LineItems                 []LineItem                 `json:"lineItems" lexware:"required"`
+	TotalPrice                TotalPrice                 `json:"totalPrice"`
+	TaxConditions             TaxConditions              `json:"taxConditions"`
+	ID                        *string                    `json:"id,omitzero" lexware:"readonly"`
+	OrganizationID            *string                    `json:"organizationId,omitzero" lexware:"readonly"`
+	CreatedDate               *string                    `json:"createdDate,omitzero" lexware:"readonly"`
+	UpdatedDate               *string                    `json:"updatedDate,omitzero" lexware:"readonly"`
+	Version                   *int                       `json:"version,omitzero" lexware:"readonly"`
+	Language                  *string                    `json:"language,omitzero"`
+	Archived                  *bool                      `json:"archived,omitzero" lexware:"readonly"`
+	VoucherStatus             *VoucherStatus             `json:"voucherStatus,omitzero" lexware:"readonly"`
+	ElectronicDocumentProfile *ElectronicDocumentProfile `json:"electronicDocumentProfile,omitzero" lexware:"readonly"`
+	TaxAmounts                []TaxAmount                `json:"taxAmounts,omitzero" lexware:"readonly"`
+	RelatedVouchers           []RelatedVoucher           `json:"relatedVouchers,omitzero" lexware:"readonly"`
+	PrintLayoutID             *string                    `json:"printLayoutId,omitzero"`
+	Title                     *string                    `json:"title,omitzero"`
+	Introduction              *string                    `json:"introduction,omitzero"`
+	Remark                    *string                    `json:"remark,omitzero"`
+	ShippingConditions        *ShippingConditions        `json:"shippingConditions,omitzero"`
+}
+
+type DownPaymentInvoice struct {
+	ID                        string                     `json:"id"`
+	OrganizationID            string                     `json:"organizationId"`
+	CreatedDate               string                     `json:"createdDate"`
+	UpdatedDate               string                     `json:"updatedDate"`
+	Version                   int                        `json:"version"`
+	VoucherStatus             VoucherStatus              `json:"voucherStatus"`
+	VoucherDate               string                     `json:"voucherDate"`
+	Address                   Address                    `json:"address"`
+	LineItems                 []LineItem                 `json:"lineItems" lexware:"required"`
+	TotalPrice                TotalPrice                 `json:"totalPrice"`
+	TaxConditions             TaxConditions              `json:"taxConditions"`
+	Language                  *string                    `json:"language,omitzero"`
+	Archived                  *bool                      `json:"archived,omitzero"`
+	VoucherNumber             *string                    `json:"voucherNumber,omitzero"`
+	DueDate                   *string                    `json:"dueDate,omitzero"`
+	ElectronicDocumentProfile *ElectronicDocumentProfile `json:"electronicDocumentProfile,omitzero"`
+	TaxAmounts                []TaxAmount                `json:"taxAmounts,omitzero"`
+	PaymentConditions         *PaymentConditions         `json:"paymentConditions,omitzero"`
+	ShippingConditions        *ShippingConditions        `json:"shippingConditions,omitzero"`
+	ClosingInvoiceID          *string                    `json:"closingInvoiceId,omitzero"`
+	RelatedVouchers           []RelatedVoucher           `json:"relatedVouchers,omitzero"`
+	PrintLayoutID             *string                    `json:"printLayoutId,omitzero"`
+	Title                     *string                    `json:"title,omitzero"`
+	Introduction              *string                    `json:"introduction,omitzero"`
+	Remark                    *string                    `json:"remark,omitzero"`
+}
+
+// RecurringTemplate creates invoices at an interval. A template from
+// RecurringTemplates.List omits line items, tax data, version and language.
+type RecurringTemplate struct {
+	ID                        string                    `json:"id"`
+	OrganizationID            string                    `json:"organizationId"`
+	CreatedDate               string                    `json:"createdDate"`
+	UpdatedDate               string                    `json:"updatedDate"`
+	Address                   Address                   `json:"address"`
+	TotalPrice                TotalPrice                `json:"totalPrice"`
+	RecurringTemplateSettings RecurringTemplateSettings `json:"recurringTemplateSettings"`
+	Version                   *int                      `json:"version,omitzero"`
+	Language                  *string                   `json:"language,omitzero"`
+	Archived                  *bool                     `json:"archived,omitzero"`
+	LineItems                 []LineItem                `json:"lineItems,omitzero"`
+	TaxAmounts                []TaxAmount               `json:"taxAmounts,omitzero"`
+	TaxConditions             *TaxConditions            `json:"taxConditions,omitzero"`
+	PaymentConditions         *PaymentConditions        `json:"paymentConditions,omitzero"`
+	Title                     *string                   `json:"title,omitzero"`
+	Introduction              *string                   `json:"introduction,omitzero"`
+	Remark                    *string                   `json:"remark,omitzero"`
+}
+
+type RecurringTemplateSettings struct {
+	ID                        string            `json:"id"`
+	Finalize                  bool              `json:"finalize"`
+	ShippingType              ShippingType      `json:"shippingType"`
+	ExecutionInterval         ExecutionInterval `json:"executionInterval"`
+	ExecutionStatus           ExecutionStatus   `json:"executionStatus"`
+	StartDate                 *string           `json:"startDate,omitzero"`
+	EndDate                   *string           `json:"endDate,omitzero"`
+	RetroactiveInvoice        *bool             `json:"retroactiveInvoice,omitzero"`
+	NextExecutionDate         *string           `json:"nextExecutionDate,omitzero"`
+	LastExecutionDate         *string           `json:"lastExecutionDate,omitzero"`
+	LastExecutionFailed       *bool             `json:"lastExecutionFailed,omitzero"`
+	LastExecutionErrorMessage *string           `json:"lastExecutionErrorMessage,omitzero"`
+}
+
+// VoucherlistEntry keeps its type and status as strings because Lexware
+// announces new values for both.
+type VoucherlistEntry struct {
+	ID            string   `json:"id"`
+	VoucherType   string   `json:"voucherType"`
+	VoucherStatus string   `json:"voucherStatus"`
+	VoucherNumber *string  `json:"voucherNumber,omitzero"`
+	VoucherDate   *string  `json:"voucherDate,omitzero"`
+	CreatedDate   *string  `json:"createdDate,omitzero"`
+	UpdatedDate   *string  `json:"updatedDate,omitzero"`
+	DueDate       *string  `json:"dueDate,omitzero"`
+	ContactID     *string  `json:"contactId,omitzero"`
+	ContactName   *string  `json:"contactName,omitzero"`
+	TotalAmount   *Decimal `json:"totalAmount,omitzero"`
+	OpenAmount    *Decimal `json:"openAmount,omitzero"`
+	Currency      *string  `json:"currency,omitzero"`
+	Archived      *bool    `json:"archived,omitzero"`
+}
+
+// Voucher is a bookkeeping voucher. Write VoucherDate, ShippingDate and DueDate
+// as yyyy-MM-dd. Lexware returns date-times.
+type Voucher struct {
+	Type                 VoucherType    `json:"type"`
+	TaxType              TaxType        `json:"taxType"`
+	Version              *int           `json:"version,omitzero"`
+	ID                   *string        `json:"id,omitzero" lexware:"readonly"`
+	OrganizationID       *string        `json:"organizationId,omitzero" lexware:"readonly"`
+	VoucherStatus        *VoucherStatus `json:"voucherStatus,omitzero"`
+	VoucherNumber        *string        `json:"voucherNumber,omitzero"`
+	VoucherDate          *string        `json:"voucherDate,omitzero"`
+	ShippingDate         *string        `json:"shippingDate,omitzero"`
+	DueDate              *string        `json:"dueDate,omitzero"`
+	TotalGrossAmount     *Decimal       `json:"totalGrossAmount,omitzero"`
+	TotalTaxAmount       *Decimal       `json:"totalTaxAmount,omitzero"`
+	UseCollectiveContact *bool          `json:"useCollectiveContact,omitzero"`
+	ContactName          *string        `json:"contactName,omitzero"`
+	ContactID            *string        `json:"contactId,omitzero"`
+	Remark               *string        `json:"remark,omitzero"`
+	VoucherItems         []VoucherItem  `json:"voucherItems,omitzero"`
+	Files                []string       `json:"files,omitzero"`
+	CreatedDate          *string        `json:"createdDate,omitzero" lexware:"readonly"`
+	UpdatedDate          *string        `json:"updatedDate,omitzero" lexware:"readonly"`
+}
+
+type VoucherItem struct {
+	Amount         Decimal `json:"amount"`
+	TaxAmount      Decimal `json:"taxAmount"`
+	TaxRatePercent Decimal `json:"taxRatePercent"`
+	CategoryID     string  `json:"categoryId"`
+}
+
+type VoucherFile struct {
+	ID string `json:"id"`
+}
+
+type Payment struct {
+	OpenAmount    Decimal       `json:"openAmount"`
+	Currency      string        `json:"currency"`
+	PaymentStatus PaymentStatus `json:"paymentStatus"`
+	VoucherType   VoucherType   `json:"voucherType"`
+	VoucherStatus VoucherStatus `json:"voucherStatus"`
+	PaidDate      *string       `json:"paidDate,omitzero"`
+	PaymentItems  []PaymentItem `json:"paymentItems,omitzero"`
+}
+
+// UnmarshalJSON accepts openAmount as a number or a quoted number. Lexware
+// documents a number, but its response example quotes it.
+func (p *Payment) UnmarshalJSON(data []byte) error {
+	var fields map[string]jsontext.Value
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if raw := fields["openAmount"]; raw.Kind() == '"' {
+		var text string
+		if err := json.Unmarshal(raw, &text); err != nil {
+			return err
+		}
+		amount, err := ParseDecimal(text)
+		if err != nil {
+			return err
+		}
+		fields["openAmount"] = jsontext.Value(amount)
+	}
+	data, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	type plain Payment
+	return json.Unmarshal(data, (*plain)(p))
+}
+
+type PaymentItem struct {
+	PaymentItemType PaymentItemType `json:"paymentItemType"`
+	PostingDate     string          `json:"postingDate"`
+	Amount          Decimal         `json:"amount"`
+	Currency        string          `json:"currency"`
+}
+
+type PaymentCondition struct {
+	ID                        string                     `json:"id"`
+	OrganizationDefault       bool                       `json:"organizationDefault"`
+	PaymentTermLabelTemplate  string                     `json:"paymentTermLabelTemplate"`
+	PaymentTermDuration       int                        `json:"paymentTermDuration"`
+	PaymentDiscountConditions *PaymentDiscountConditions `json:"paymentDiscountConditions,omitzero"`
+}
+
+type PostingCategory struct {
+	ID              string              `json:"id"`
+	Name            string              `json:"name"`
+	Type            PostingCategoryType `json:"type"`
+	ContactRequired bool                `json:"contactRequired"`
+	SplitAllowed    bool                `json:"splitAllowed"`
+	GroupName       string              `json:"groupName"`
+}
+
+type PrintLayout struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Default bool   `json:"default"`
+}
+
+type Country struct {
+	CountryCode       string                   `json:"countryCode"`
+	CountryNameEN     string                   `json:"countryNameEN"`
+	CountryNameDE     string                   `json:"countryNameDE"`
+	TaxClassification CountryTaxClassification `json:"taxClassification"`
+}
+
+type Profile struct {
+	OrganizationID         string                  `json:"organizationId"`
+	CompanyName            string                  `json:"companyName"`
+	Created                ProfileCreated          `json:"created"`
+	ConnectionID           string                  `json:"connectionId"`
+	TaxType                TaxType                 `json:"taxType"`
+	SmallBusiness          bool                    `json:"smallBusiness"`
+	BusinessFeatures       []string                `json:"businessFeatures,omitzero"`
+	DistanceSalesPrinciple *DistanceSalesPrinciple `json:"distanceSalesPrinciple,omitzero"`
+}
+
+type ProfileCreated struct {
+	UserID    string `json:"userId"`
+	UserName  string `json:"userName"`
+	UserEmail string `json:"userEmail"`
+	Date      string `json:"date"`
+}

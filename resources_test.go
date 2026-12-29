@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"iter"
 	"net/http"
 	"net/url"
 	"os"
@@ -233,7 +234,7 @@ func TestContactAndArticleUpdates(t *testing.T) {
 	fake.AssertSentCount(2)
 }
 
-func TestRenderAndDownloadSalesVouchers(t *testing.T) {
+func TestFinalizeAndDownloadSalesVouchers(t *testing.T) {
 	app := boot(t)
 	ctx := app.Context()
 	c := lexwareoffice.From(ctx)
@@ -246,26 +247,24 @@ func TestRenderAndDownloadSalesVouchers(t *testing.T) {
 	cases := []struct {
 		group    string
 		create   func() (lexwareoffice.ActionResult, error)
-		render   func(context.Context, string) (lexwareoffice.Document, error)
 		download func(context.Context, string, ...lexwareoffice.MediaType) (lexwareoffice.DownloadedFile, error)
 	}{
 		{"invoices", func() (lexwareoffice.ActionResult, error) {
 			return c.Invoices.Create(ctx, load[lexwareoffice.Invoice](t, "invoices-create-request"), options)
-		}, c.Invoices.RenderDocument, c.Invoices.Download},
+		}, c.Invoices.Download},
 		{"quotations", func() (lexwareoffice.ActionResult, error) {
 			return c.Quotations.Create(ctx, load[lexwareoffice.Quotation](t, "quotations-create-request"), true)
-		}, c.Quotations.RenderDocument, c.Quotations.Download},
+		}, c.Quotations.Download},
 		{"credit-notes", func() (lexwareoffice.ActionResult, error) {
 			return c.CreditNotes.Create(ctx, load[lexwareoffice.CreditNote](t, "credit-notes-create-request"), options)
-		}, c.CreditNotes.RenderDocument, c.CreditNotes.Download},
+		}, c.CreditNotes.Download},
 	}
 	for i, tc := range cases {
 		fake.Respond(testGateway+tc.group+"?*", reply(t, tc.group+"-create-response", http.StatusCreated)).
-			Respond(testGateway+tc.group+"/"+exampleID+"/document", reply(t, tc.group+"-document", http.StatusOK)).
 			Respond(testGateway+tc.group+"/"+exampleID+"/file", fileReply)
 		result, err := tc.create()
 		must(t, result, err)
-		req := sent(t, fake, i*3, http.MethodPost, tc.group, "application/json")
+		req := sent(t, fake, i*2, http.MethodPost, tc.group, "application/json")
 		u, err := url.Parse(req.URL)
 		query := must(t, u, err).Query()
 		want := url.Values{"finalize": {"true"}}
@@ -275,18 +274,13 @@ func TestRenderAndDownloadSalesVouchers(t *testing.T) {
 		if !reflect.DeepEqual(query, want) {
 			t.Errorf("%s query = %v, want %v", tc.group, query, want)
 		}
-		doc, err := tc.render(ctx, exampleID)
-		if want := load[lexwareoffice.Document](t, tc.group+"-document"); must(t, doc, err) != want {
-			t.Errorf("document = %+v, want %+v", doc, want)
-		}
-		sent(t, fake, i*3+1, http.MethodGet, tc.group+"/"+exampleID+"/document", "application/json")
 		file, err := tc.download(ctx, exampleID, lexwareoffice.MediaTypePDF)
 		if got := must(t, file, err); !bytes.Equal(got.Contents, contents) || got.ContentType != "application/pdf" || got.ContentDisposition != disposition {
 			t.Errorf("download = %+v", got)
 		}
-		sent(t, fake, i*3+2, http.MethodGet, tc.group+"/"+exampleID+"/file", "application/pdf")
+		sent(t, fake, i*2+1, http.MethodGet, tc.group+"/"+exampleID+"/file", "application/pdf")
 	}
-	fake.AssertSentCount(9)
+	fake.AssertSentCount(6)
 }
 
 func TestUploadAndDownloadFiles(t *testing.T) {
@@ -504,7 +498,7 @@ func TestLazyPagesRestartAndKeepFilters(t *testing.T) {
 	fake.AssertSentCount(7)
 	for i, page := range []int{0, 0, 1, 0, 1, 0, 1} {
 		group := "contacts"
-		want := url.Values{"name": {"A & B"}, "email": {"a+b@example.org"}, "number": {"0"}, "customer": {"false"}, "vendor": {"true"}, "size": {"2"}}
+		want := url.Values{"name": {"A &amp; B"}, "email": {"a+b@example.org"}, "number": {"0"}, "customer": {"false"}, "vendor": {"true"}, "size": {"2"}}
 		if i >= 5 {
 			group = "articles"
 			want = url.Values{"articleNumber": {""}, "gtin": {"12345"}, "type": {"PRODUCT"}, "size": {"25"}}
@@ -576,4 +570,43 @@ func TestSubscriptionReplacementRejectsUnusablePortsBeforeHTTP(t *testing.T) {
 		}
 	}
 	fake.AssertNothingSent()
+}
+
+func query(t *testing.T, req *httpclienttest.Request) url.Values {
+	t.Helper()
+	u, err := url.Parse(req.URL)
+	return must(t, u, err).Query()
+}
+
+func collect[T any](t *testing.T, seq iter.Seq2[T, error], err error) []T {
+	t.Helper()
+	var items []T
+	for item, err := range must(t, seq, err) {
+		items = append(items, must(t, item, err))
+	}
+	return items
+}
+
+func TestSearchFiltersEncodeHTMLOnlyWhereLexwareNeedsIt(t *testing.T) {
+	app := boot(t)
+	ctx := app.Context()
+	c := lexwareoffice.From(ctx)
+	fake := httpclienttest.New(app).PreventStrayRequests().
+		Respond("*", httpclienttest.Text(`{"number":0,"last":true,"content":[]}`))
+	for i, tc := range [][2]string{
+		{"johnson & partner", "johnson &amp; partner"}, {"a<b>c", "a&lt;b&gt;c"}, {"johnson &amp; partner", "johnson &amp; partner"},
+		{"&lt;&&gt;", "&lt;&amp;&gt;"}, {`Müller "x"`, `Müller "x"`},
+	} {
+		contacts, err := c.Contacts.List(ctx, lexwareoffice.ContactListOptions{Name: &tc[0], Email: &tc[0]})
+		collect(t, contacts, err)
+		articles, err := c.Articles.List(ctx, lexwareoffice.ArticleListOptions{ArticleNumber: &tc[0]})
+		collect(t, articles, err)
+		got := query(t, sent(t, fake, 2*i, http.MethodGet, "contacts", "application/json"))
+		if got.Get("name") != tc[1] || got.Get("email") != tc[1] {
+			t.Errorf("contact search %q sent %v, want %q", tc[0], got, tc[1])
+		}
+		if got := query(t, sent(t, fake, 2*i+1, http.MethodGet, "articles", "application/json")); got.Get("articleNumber") != tc[0] {
+			t.Errorf("article filter %q sent %v", tc[0], got)
+		}
+	}
 }

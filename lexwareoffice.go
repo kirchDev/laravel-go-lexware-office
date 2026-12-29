@@ -54,13 +54,26 @@ func (c Config) LogValue() slog.Value { return slog.AnyValue(c.diagnostic()) }
 // Client exposes the Lexware Office resource groups. Install it with
 // laravel.Options.Packages and obtain it with From.
 type Client struct {
-	Contacts           Contacts
-	Articles           Articles
-	Invoices           Invoices
-	Quotations         Quotations
-	CreditNotes        CreditNotes
-	Files              Files
-	EventSubscriptions EventSubscriptions
+	Contacts            Contacts
+	Articles            Articles
+	Invoices            Invoices
+	Quotations          Quotations
+	CreditNotes         CreditNotes
+	OrderConfirmations  OrderConfirmations
+	DeliveryNotes       DeliveryNotes
+	Dunnings            Dunnings
+	DownPaymentInvoices DownPaymentInvoices
+	RecurringTemplates  RecurringTemplates
+	Voucherlist         Voucherlist
+	Vouchers            Vouchers
+	Payments            Payments
+	Files               Files
+	Profile             Profiles
+	Countries           ReferenceList[Country]
+	PaymentConditions   ReferenceList[PaymentCondition]
+	PostingCategories   ReferenceList[PostingCategory]
+	PrintLayouts        ReferenceList[PrintLayout]
+	EventSubscriptions  EventSubscriptions
 
 	configure []func(*Config)
 	settings  Config
@@ -126,7 +139,20 @@ func (c *Client) Register(app *laravel.Registrar) error {
 	c.Invoices = Invoices{salesVouchers[Invoice]{httpTransport, "invoices"}}
 	c.Quotations = Quotations{salesVouchers[Quotation]{httpTransport, "quotations"}}
 	c.CreditNotes = CreditNotes{salesVouchers[CreditNote]{httpTransport, "credit-notes"}}
+	c.OrderConfirmations = OrderConfirmations{salesVouchers[OrderConfirmation]{httpTransport, "order-confirmations"}}
+	c.DeliveryNotes = DeliveryNotes{salesVouchers[DeliveryNote]{httpTransport, "delivery-notes"}}
+	c.Dunnings = Dunnings{salesVouchers[Dunning]{httpTransport, "dunnings"}}
+	c.DownPaymentInvoices = DownPaymentInvoices{salesVouchers[DownPaymentInvoice]{httpTransport, "down-payment-invoices"}}
+	c.RecurringTemplates = RecurringTemplates{httpTransport}
+	c.Voucherlist = Voucherlist{httpTransport}
+	c.Vouchers = Vouchers{httpTransport}
+	c.Payments = Payments{httpTransport}
 	c.Files = Files{httpTransport}
+	c.Profile = Profiles{httpTransport}
+	c.Countries = ReferenceList[Country]{httpTransport, "countries"}
+	c.PaymentConditions = ReferenceList[PaymentCondition]{httpTransport, "payment-conditions"}
+	c.PostingCategories = ReferenceList[PostingCategory]{httpTransport, "posting-categories"}
+	c.PrintLayouts = ReferenceList[PrintLayout]{httpTransport, "print-layouts"}
 	c.EventSubscriptions = EventSubscriptions{httpTransport}
 	c.settings = settings
 
